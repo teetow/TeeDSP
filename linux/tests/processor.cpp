@@ -10,7 +10,7 @@ int main() {
     int failures = 0;
     auto check = [&](bool ok, const char* name) { std::cout << (ok ? "PASS " : "FAIL ") << name << '\n'; if (!ok) ++failures; };
     Processor p;
-    check(Processor::descriptors().size() == 69, "all existing plugin parameters exposed");
+    check(Processor::descriptors().size() == teedsp::kParamCount, "all plugin parameters exposed");
     for (Json invalid : {Json{{"bogus", 1}}, Json{{"0", 0.5}}, Json{{"1", 25}}, Json{{"1", "3"}}, Json::array()}) {
         bool rejected = false;
         try { Processor::validate(invalid); } catch (...) { rejected = true; }

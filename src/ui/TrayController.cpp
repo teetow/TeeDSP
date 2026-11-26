@@ -1,4 +1,5 @@
 #include "TrayController.h"
+#include "VisualizerWindow.h"
 
 #include <QAction>
 #include <QApplication>
@@ -53,8 +54,8 @@ QIcon trayIconForState(const QIcon &baseIcon, bool running)
 }
 } // namespace
 
-TrayController::TrayController(QMainWindow *window, QObject *parent)
-    : QObject(parent)
+TrayController::TrayController(QMainWindow *window, VisualizerWindow &visualizer)
+    : QObject(window)
     , m_window(window)
 {
     if (!QSystemTrayIcon::isSystemTrayAvailable()) {
@@ -71,11 +72,14 @@ TrayController::TrayController(QMainWindow *window, QObject *parent)
     m_tray->setToolTip(m_statusText);
     m_runningKnown = true;
 
-    m_menu = new QMenu();
+    m_menu = new QMenu(window);
 
     m_showAction = m_menu->addAction(QStringLiteral("&Show TeeDSP"));
     connect(m_showAction, &QAction::triggered, this, &TrayController::onShowToggle);
 
+    m_menu->addSeparator();
+
+    visualizer.addToMenu(m_menu);
     m_menu->addSeparator();
 
     m_bypassAction = m_menu->addAction(QStringLiteral("&Bypass DSP"));
@@ -86,7 +90,7 @@ TrayController::TrayController(QMainWindow *window, QObject *parent)
     m_startWithWindowsAction->setCheckable(true);
     connect(m_startWithWindowsAction, &QAction::toggled, this, &TrayController::onStartWithWindows);
 
-m_menu->addSeparator();
+    m_menu->addSeparator();
 
     m_quitAction = m_menu->addAction(QStringLiteral("&Quit TeeDSP"));
     connect(m_quitAction, &QAction::triggered, this, &TrayController::onQuit);

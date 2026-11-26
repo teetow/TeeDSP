@@ -19,6 +19,7 @@ SpectrumAnalyzer::SpectrumAnalyzer(QObject *parent)
     m_postRing.assign(kRingSize, 0.0f);
     m_inDb.resize(kBins);
     m_outDb.resize(kBins);
+    m_instantOutDb.resize(kBins);
     m_inDb.fill(-120.0f);
     m_outDb.fill(-120.0f);
     m_preFrame.resize(kFftSize);
@@ -110,9 +111,9 @@ bool SpectrumAnalyzer::snapshot(std::vector<float> &dst,
     return true;
 }
 
-void SpectrumAnalyzer::processPending()
+void SpectrumAnalyzer::processPending(bool spectrogram)
 {
-    if (!m_running.load() || !m_uiActive) return;
+    if (!m_running.load() || (!m_uiActive && !spectrogram)) return;
 
     // 1-pole release coefficient: y += a * (target - y). Use measured elapsed
     // time so the visual release remains stable across timer jitter.
@@ -129,7 +130,7 @@ void SpectrumAnalyzer::processPending()
     const float releaseAlpha = 1.0f - std::exp(-elapsedMs / kFalloffTauMs);
 
     bool havePre = false;
-    {
+    if (m_uiActive) {
         std::lock_guard<std::mutex> g(m_preMutex);
         havePre = snapshot(m_preFrame, m_preRing, m_preWriteIdx);
     }
@@ -142,7 +143,7 @@ void SpectrumAnalyzer::processPending()
 
     auto runFft = [this, releaseAlpha](std::vector<float> &frame,
                                        std::vector<std::complex<float>> &spec,
-                                       QVector<float> &outDb) {
+                                       QVector<float> &outDb, QVector<float> *instantDb) {
         for (int i = 0; i < kFftSize; ++i)
             frame[i] *= m_hannWindow[i];
         Fft::realToComplex(frame.data(), static_cast<int>(frame.size()), spec);
@@ -158,16 +159,20 @@ void SpectrumAnalyzer::processPending()
                 ? 20.0f * std::log10(mag)
                 : -120.0f;
             const float prev = outDb[i];
+            if (instantDb) (*instantDb)[i] = db;
             // Fast attack with controlled release: keeps peaks responsive while
             // preventing the background spectrum from collapsing too quickly.
             outDb[i] = (db > prev) ? db : (prev + releaseAlpha * (db - prev));
         }
     };
 
-    if (havePre)  runFft(m_preFrame,  m_preSpec,  m_inDb);
-    if (havePost) runFft(m_postFrame, m_postSpec, m_outDb);
+    if (havePre)  runFft(m_preFrame,  m_preSpec,  m_inDb, nullptr);
+    if (havePost) runFft(m_postFrame, m_postSpec, m_outDb, spectrogram ? &m_instantOutDb : nullptr);
 
-    emit spectraUpdated(m_inDb, m_outDb, m_sampleRate.load(), kFftSize);
+    if (havePost && spectrogram)
+        emit outputSpectrumReady(m_instantOutDb, m_sampleRate.load(), kFftSize);
+    if (m_uiActive)
+        emit spectraUpdated(m_inDb, m_outDb, m_sampleRate.load(), kFftSize);
 }
 
 } // namespace host

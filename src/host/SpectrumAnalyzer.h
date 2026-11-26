@@ -31,8 +31,8 @@ public:
     void stop();
     bool isRunning() const { return m_running.load(); }
 
-    // Pauses/resumes analyzer output while the UI is hidden or both spectra are
-    // disabled. Disabling also clears the last frame from consumers.
+    // Gates the editor's smoothed spectrum. The floating waterfall can still
+    // request a post-DSP transform while the editor is hidden.
     void setUiActive(bool active);
 
     // Called from the capture thread.
@@ -42,9 +42,10 @@ public:
     // Runs at most one analysis pass for the samples pushed since the previous
     // UI drain. Keeping this on the drain cadence avoids an independent timer
     // repeatedly transforming the same stale frame.
-    void processPending();
+    void processPending(bool spectrogram);
 
 signals:
+    void outputSpectrumReady(const QVector<float> &magnitudes, double sampleRate, int fftSize);
     void spectraUpdated(QVector<float> inMagDb,
                         QVector<float> outMagDb,
                         double sampleRate,
@@ -72,6 +73,7 @@ private:
 
     QVector<float> m_inDb;
     QVector<float> m_outDb;
+    QVector<float> m_instantOutDb;
     std::vector<float> m_preFrame;
     std::vector<float> m_postFrame;
     std::vector<float> m_hannWindow;

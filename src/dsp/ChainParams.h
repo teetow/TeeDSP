@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include "shared/TeeDspParams.h"
 
 namespace dsp {
 
@@ -22,7 +23,7 @@ struct EqBandParams {
 };
 
 struct ChainParams {
-    uint32_t    version = 5;
+    uint32_t    version = 6;
     bool        bypassed = false;
 
     float       inputTrimDb = 0.0f;
@@ -53,6 +54,10 @@ struct ChainParams {
     float exciterDrive   = 2.0f;
     float exciterMix     = 0.25f;
     float exciterToneHz  = 3500.0f;
+
+    // Appended to preserve the v5 params.bin prefix.
+    float inputLevelerRangeDb = teedsp::kInputLevelerMaxRangeDb;
+    float outputLevelerRangeDb = teedsp::kOutputLevelerMaxRangeDb;
 };
 
 } // namespace dsp

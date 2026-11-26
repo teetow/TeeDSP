@@ -89,6 +89,7 @@ private:
     QProgressBar *m_inputMeterBarR = nullptr;
     ui::BipolarGainMeter *m_inputGainMeter = nullptr;
     ui::Knob *m_inputTrim = nullptr;
+    ui::Knob *m_inputLevelerRange = nullptr;
     QCheckBox *m_levelerEnabled = nullptr;
     QPushButton *m_inputRelearn = nullptr;
     QPushButton *m_outputRelearn = nullptr;
@@ -104,6 +105,7 @@ private:
     QLabel *m_outputVuLabel = nullptr;
     QLabel *m_outputLufsLabel = nullptr;
     ui::Knob *m_outputTrim = nullptr;
+    ui::Knob *m_outputLevelerRange = nullptr;
     QCheckBox *m_outputLevelerEnabled = nullptr;
     QLabel *m_outputLevelerGainLabel = nullptr;
 

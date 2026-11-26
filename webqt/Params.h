@@ -26,6 +26,8 @@ inline QJsonObject encode(const dsp::ChainParams &p) {
     o[QString::number(16)] = double(p.exciterMix);
     o[QString::number(17)] = double(p.exciterToneHz);
     o[QString::number(18)] = double(p.spectralLevelerEnabled);
+    o[QString::number(teedsp::PID_InputLevelerRange)] = p.inputLevelerRangeDb;
+    o[QString::number(teedsp::PID_OutputLevelerRange)] = p.outputLevelerRangeDb;
     for (int b=0; b<teedsp::kBandCount; ++b) {
         o[QString::number(100+b*10+0)] = double(p.eqBands[b].enabled);
         o[QString::number(100+b*10+1)] = double(p.eqBands[b].type);
@@ -67,6 +69,8 @@ inline dsp::ChainParams decode(const QJsonObject &o) {
     p.exciterMix = o[QString::number(16)].toDouble();
     p.exciterToneHz = o[QString::number(17)].toDouble();
     p.spectralLevelerEnabled = o[QString::number(18)].toDouble();
+    p.inputLevelerRangeDb = o[QString::number(teedsp::PID_InputLevelerRange)].toDouble(p.inputLevelerRangeDb);
+    p.outputLevelerRangeDb = o[QString::number(teedsp::PID_OutputLevelerRange)].toDouble(p.outputLevelerRangeDb);
     for (int b=0; b<teedsp::kBandCount; ++b) {
         p.eqBands[b].enabled = o[QString::number(100+b*10+0)].toDouble();
         p.eqBands[b].type = o[QString::number(100+b*10+1)].toDouble();

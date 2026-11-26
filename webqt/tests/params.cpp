@@ -9,7 +9,7 @@ int main(int argc,char **argv){
   QJsonObject expected;
   for(const auto &d:teedsp::kParams) expected[QString::number(d.id)]=mode==0?d.minVal:mode==1?d.maxVal:d.defVal;
   auto actual=remote::encode(remote::decode(expected));
-  require(actual.size()==teedsp::kParamCount,"all 69 parameters must round-trip");
+  require(actual.size()==teedsp::kParamCount,"all parameters must round-trip");
   for(const auto &d:teedsp::kParams){
    const auto key=QString::number(d.id);
    require(std::abs(actual[key].toDouble()-expected[key].toDouble())<1e-5,"parameter ID/field mapping mismatch");

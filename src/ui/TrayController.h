@@ -11,6 +11,8 @@ class QMenu;
 
 namespace ui {
 
+class VisualizerWindow;
+
 // Owns the system tray icon and its right-click menu. Hides/shows the main
 // window on activation; offers Bypass and Start-with-Windows toggles plus a
 // hard Quit.
@@ -19,7 +21,7 @@ class TrayController : public QObject
     Q_OBJECT
 
 public:
-    explicit TrayController(QMainWindow *window, QObject *parent = nullptr);
+    TrayController(QMainWindow *window, VisualizerWindow &visualizer);
 
     void setStatusText(const QString &text);
     void setRunning(bool running);

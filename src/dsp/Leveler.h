@@ -4,6 +4,7 @@
 #include "Processor.h"
 
 #include <atomic>
+#include <limits>
 #include <vector>
 
 namespace dsp {
@@ -35,6 +36,7 @@ public:
     // Live readout of the rider's currently-applied gain in dB. Positive
     // means the rider is boosting; negative means it is attenuating.
     float currentGainDb() const { return m_currentGainDb.load(std::memory_order_relaxed); }
+    void setRangeDb(float db) noexcept;
 
     // Thread-safe one-shot action. The audio thread discards the detector's
     // history at the next block, holds gain through warmup/silence, then glides
@@ -86,6 +88,7 @@ private:
     float m_targetLufs   = -18.0f;
     float m_maxBoostDb   =  18.0f;
     float m_maxCutDb     =   9.0f;
+    std::atomic<float> m_rangeDb{std::numeric_limits<float>::max()};
 
     // Ballistics — see configure().
     float m_longTermTauSec   = 12.0f;

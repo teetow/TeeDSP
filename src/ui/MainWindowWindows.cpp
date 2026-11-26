@@ -3,6 +3,7 @@
 #include "AudioServiceRecovery.h"
 #include "ApoManagerDialog.h"
 #include "TrayController.h"
+#include "VisualizerWindow.h"
 #include "widgets/EqCurve.h"
 #include "../editor/DspController.h"
 #include "../host/ApoBindingStatus.h"
@@ -31,6 +32,7 @@ QLabel *createCaption(const QString &text) {
 }
 }
 struct MainWindow::PlatformState {
+    ui::VisualizerWindow visualizer;
     ui::TrayController *tray=nullptr;
     QList<host::DeviceInfo> outputDevices;
     bool quitting=false;
@@ -49,7 +51,15 @@ void MainWindow::platformSetup() {
         ui::startup::setEnabled(true);
         s.setValue(QString::fromLatin1(kFirstRunKey),true);
     }
-    m_platform->tray=new ui::TrayController(this,this);
+    auto *transport = static_cast<editor::ApoTransport *>(m_dspController->transport());
+    auto &visualizer = m_platform->visualizer;
+    connect(&visualizer, &ui::VisualizerWindow::enabledChanged,
+            transport, &editor::ApoTransport::setVisualizerVisible);
+    connect(transport, &editor::ApoTransport::outputSamplesReady,
+            &visualizer, &ui::VisualizerWindow::appendSamples);
+    connect(transport, &editor::ApoTransport::outputSpectrumReady,
+            &visualizer, &ui::VisualizerWindow::appendSpectrum);
+    m_platform->tray = new ui::TrayController(this, visualizer);
     m_platform->tray->setStartWithWindows(ui::startup::isEnabled());
 }
 void MainWindow::initializePlatform() {refreshDevices();restoreSelectedDevices();}
@@ -72,6 +82,8 @@ void MainWindow::connectPlatformSignals() {
                 this, [](bool on) { ui::startup::setEnabled(on); });
         connect(m_platform->tray, &ui::TrayController::quitRequested, this, [this]() {
             m_platform->quitting = true;
+            // Preserve the enabled preference when Qt closes the application's windows.
+            m_platform->visualizer.hide();
             close();
             QApplication::quit();
         });

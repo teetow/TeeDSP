@@ -50,6 +50,8 @@ class DspController : public QObject
     Q_PROPERTY(float levelerGainDb READ levelerGainDb NOTIFY meterChanged FINAL)
     Q_PROPERTY(bool spectralLevelerEnabled READ spectralLevelerEnabled WRITE setSpectralLevelerEnabled NOTIFY levelerChanged FINAL)
     Q_PROPERTY(bool outputLevelerEnabled READ outputLevelerEnabled WRITE setOutputLevelerEnabled NOTIFY levelerChanged FINAL)
+    Q_PROPERTY(float inputLevelerRangeDb READ inputLevelerRangeDb WRITE setInputLevelerRangeDb NOTIFY levelerChanged FINAL)
+    Q_PROPERTY(float outputLevelerRangeDb READ outputLevelerRangeDb WRITE setOutputLevelerRangeDb NOTIFY levelerChanged FINAL)
     Q_PROPERTY(float outputLevelerGainDb READ outputLevelerGainDb NOTIFY meterChanged FINAL)
 
     Q_PROPERTY(bool compressorEnabled READ compressorEnabled WRITE setCompressorEnabled NOTIFY compressorChanged FINAL)
@@ -100,6 +102,10 @@ public:
     void setSpectralLevelerEnabled(bool b);
     bool outputLevelerEnabled() const { return m_outputLevelerEnabled; }
     void setOutputLevelerEnabled(bool b);
+    float inputLevelerRangeDb() const { return m_inputLevelerRangeDb; }
+    float outputLevelerRangeDb() const { return m_outputLevelerRangeDb; }
+    void setInputLevelerRangeDb(float db);
+    void setOutputLevelerRangeDb(float db);
     float outputLevelerGainDb() const;
 
     bool compressorEnabled() const;
@@ -196,6 +202,8 @@ private:
     bool m_levelerEnabled = false;
     bool m_spectralLevelerEnabled = false;
     bool m_outputLevelerEnabled = false;
+    float m_inputLevelerRangeDb = teedsp::kInputLevelerMaxRangeDb;
+    float m_outputLevelerRangeDb = teedsp::kOutputLevelerMaxRangeDb;
 
     bool m_compressorEnabled = true;
     float m_compThresholdDb = -18.0f;

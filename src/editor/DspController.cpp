@@ -1,6 +1,7 @@
 #include "DspController.h"
 #include "shared/TeeDspParams.h"
 #include <QVariantMap>
+#include <algorithm>
 
 namespace dsp {
 namespace { constexpr int kMeterIntervalMs=16; ChainParams defaultParams(){return {}; } }
@@ -92,6 +93,22 @@ void DspController::setLevelerEnabled(bool b)
     m_levelerEnabled = b;
     emit levelerChanged();
     submitChanges();   // discrete toggle: push now, don't wait for the batch timer
+}
+
+void DspController::setInputLevelerRangeDb(float db)
+{
+    db = std::clamp(db, 0.0f, teedsp::kInputLevelerMaxRangeDb);
+    if (m_inputLevelerRangeDb == db) return;
+    m_inputLevelerRangeDb = db;
+    emit levelerChanged();
+}
+
+void DspController::setOutputLevelerRangeDb(float db)
+{
+    db = std::clamp(db, 0.0f, teedsp::kOutputLevelerMaxRangeDb);
+    if (m_outputLevelerRangeDb == db) return;
+    m_outputLevelerRangeDb = db;
+    emit levelerChanged();
 }
 
 void DspController::relearnLeveler(bool output)
@@ -435,6 +452,8 @@ ChainParams DspController::buildSnapshot() const
     p.levelerEnabled  = m_levelerEnabled;
     p.spectralLevelerEnabled = m_spectralLevelerEnabled;
     p.outputLevelerEnabled = m_outputLevelerEnabled;
+    p.inputLevelerRangeDb = m_inputLevelerRangeDb;
+    p.outputLevelerRangeDb = m_outputLevelerRangeDb;
     p.eqEnabled       = m_eqEnabled;
     p.compEnabled     = m_compressorEnabled;
     p.compThreshDb    = m_compThresholdDb;
@@ -462,6 +481,8 @@ void DspController::applySnapshot(const ChainParams &params)
     m_levelerEnabled = params.levelerEnabled;
     m_spectralLevelerEnabled = params.spectralLevelerEnabled;
     m_outputLevelerEnabled = params.outputLevelerEnabled;
+    m_inputLevelerRangeDb = params.inputLevelerRangeDb;
+    m_outputLevelerRangeDb = params.outputLevelerRangeDb;
     m_compressorEnabled = params.compEnabled;
     m_compThresholdDb = params.compThreshDb;
     m_compRatio = params.compRatio;

@@ -60,8 +60,8 @@ inline int paramIndexOf(uint32_t id)
 {
     if (id < PID_SpectralLevelerEnabled)
         return static_cast<int>(id);
-    if (id == PID_SpectralLevelerEnabled)
-        return kParamCount - 1;
+    if (id < PID_GlobalCount)
+        return static_cast<int>(id) + kBandCount * BF_Count;
     if (isBandParam(id)) {
         const int blockIdx = static_cast<int>(id - kBandParamBase);
         if (blockIdx >= 0 && blockIdx < kBandCount * BF_Count)
@@ -119,6 +119,8 @@ struct TeeDspPlugin {
         case PID_LevelerEnabled:       chain.leveler().setBypass(!on); break;
         case PID_SpectralLevelerEnabled: chain.spectralLeveler().setBypass(!on); break;
         case PID_OutputLevelerEnabled: chain.outputLeveler().setBypass(!on); break;
+        case PID_InputLevelerRange:    chain.leveler().setRangeDb(static_cast<float>(v)); break;
+        case PID_OutputLevelerRange:   chain.outputLeveler().setRangeDb(static_cast<float>(v)); break;
         case PID_EqEnabled:            chain.eq().setBypass(!on); break;
         case PID_CompEnabled:          chain.compressor().setBypass(!on); break;
         case PID_CompThreshold:        chain.compressor().setThresholdDb(static_cast<float>(v)); break;
@@ -313,8 +315,11 @@ bool stateLoad(const clap_plugin_t *p, const clap_istream_t *is)
     if (header[0] != kStateMagic)
         return false;
     const uint32_t count = std::min<uint32_t>(header[2], kParamCount);
-    if (!readAll(tp->values, static_cast<uint64_t>(count) * sizeof(double)))
+    double loaded[kParamCount];
+    for (int i = 0; i < kParamCount; ++i) loaded[i] = kParams[i].defVal;
+    if (!readAll(loaded, static_cast<uint64_t>(count) * sizeof(double)))
         return false;
+    std::copy_n(loaded, kParamCount, tp->values);
     tp->applyAllToChain();
     return true;
 }

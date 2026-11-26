@@ -80,6 +80,7 @@ set(UI_SOURCES
 	src/ui/ApoLifecycleActions.cpp
 	src/ui/ApoManagerDialog.cpp
 	src/ui/TrayController.cpp
+	src/ui/VisualizerWindow.cpp
 	src/ui/widgets/Knob.cpp
 	src/ui/widgets/LevelMeter.cpp
 	src/ui/widgets/SectionBox.cpp

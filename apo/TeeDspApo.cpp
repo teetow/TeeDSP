@@ -58,8 +58,10 @@ bool loadParamsFile(dsp::ChainParams &out)
     dsp::ChainParams tmp;
     if (ReadFile(h, &magic, sizeof(magic), &got, nullptr) && got == sizeof(magic)
         && magic == teedsp::kApoParamsMagic
-        && ReadFile(h, &tmp, sizeof(tmp), &got, nullptr) && got == sizeof(tmp)
-        && tmp.version == dsp::ChainParams{}.version) {
+        && ReadFile(h, &tmp, sizeof(tmp), &got, nullptr)
+        && ((got == sizeof(tmp) && tmp.version == dsp::ChainParams{}.version)
+            || (got == offsetof(dsp::ChainParams, inputLevelerRangeDb) && tmp.version == 5))) {
+        tmp.version = dsp::ChainParams{}.version;
         out = tmp;
         ok = true;
     }

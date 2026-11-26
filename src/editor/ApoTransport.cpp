@@ -19,6 +19,8 @@ ApoTransport::ApoTransport(QObject *parent): Transport(parent), m_analyzer(this)
     connect(&m_spectrum, &QTimer::timeout, this, &ApoTransport::spectrumTick);
     connect(&m_analyzer, &host::SpectrumAnalyzer::spectraUpdated,
             this, &Transport::spectraUpdated);
+    connect(&m_analyzer, &host::SpectrumAnalyzer::outputSpectrumReady,
+            this, &ApoTransport::outputSpectrumReady);
     m_saveDebounce.setSingleShot(true);
     m_saveDebounce.setInterval(500);
     connect(&m_saveDebounce, &QTimer::timeout, this, &ApoTransport::flush);
@@ -37,6 +39,8 @@ void ApoTransport::start() {
     params.levelerEnabled = settings.value(QStringLiteral("leveler/enabled"), params.levelerEnabled).toBool();
     params.spectralLevelerEnabled = settings.value(QStringLiteral("spectralLeveler/enabled"), params.spectralLevelerEnabled).toBool();
     params.outputLevelerEnabled = settings.value(QStringLiteral("leveler/outputEnabled"), params.outputLevelerEnabled).toBool();
+    params.inputLevelerRangeDb = settings.value(QStringLiteral("leveler/inputRangeDb"), params.inputLevelerRangeDb).toFloat();
+    params.outputLevelerRangeDb = settings.value(QStringLiteral("leveler/outputRangeDb"), params.outputLevelerRangeDb).toFloat();
     params.compEnabled = settings.value(QStringLiteral("comp/enabled"), params.compEnabled).toBool();
     params.compThreshDb = settings.value(QStringLiteral("comp/threshold"), params.compThreshDb).toFloat();
     params.compRatio = settings.value(QStringLiteral("comp/ratio"), params.compRatio).toFloat();
@@ -120,6 +124,8 @@ void ApoTransport::flush() {
     settings.setValue(QStringLiteral("leveler/enabled"), p.levelerEnabled);
     settings.setValue(QStringLiteral("spectralLeveler/enabled"), p.spectralLevelerEnabled);
     settings.setValue(QStringLiteral("leveler/outputEnabled"), p.outputLevelerEnabled);
+    settings.setValue(QStringLiteral("leveler/inputRangeDb"), p.inputLevelerRangeDb);
+    settings.setValue(QStringLiteral("leveler/outputRangeDb"), p.outputLevelerRangeDb);
     settings.setValue(QStringLiteral("comp/enabled"), p.compEnabled);
     settings.setValue(QStringLiteral("comp/threshold"), p.compThreshDb);
     settings.setValue(QStringLiteral("comp/ratio"), p.compRatio);
@@ -167,26 +173,37 @@ host::ApoSharedClient::ApoStatus ApoTransport::status() const {
 void ApoTransport::setEditorVisible(bool visible) {
     m_visible=visible;
     m_heartbeat.setInterval(visible ? 50 : 200);
-    setSpectrumVisible(m_showSpectrum);
+    updateSpectrumTimer();
 }
 void ApoTransport::setSpectrumVisible(bool visible) {
     m_showSpectrum=visible;
-    const bool active=m_visible && visible;
-    m_analyzer.setUiActive(active);
-    if(active) m_spectrum.start(); else m_spectrum.stop();
+    updateSpectrumTimer();
+}
+void ApoTransport::setVisualizerVisible(bool visible) {
+    m_visualizerVisible = visible;
+    updateSpectrumTimer();
+}
+void ApoTransport::updateSpectrumTimer() {
+    const bool editorActive = m_visible && m_showSpectrum;
+    m_analyzer.setUiActive(editorActive);
+    const bool active = editorActive || m_visualizerVisible;
+    if (active && !m_spectrum.isActive()) m_spectrum.start();
+    if (!active) m_spectrum.stop();
 }
 void ApoTransport::spectrumTick() {
     m_apo.drainAudio(m_pre,m_post);
     if(m_pre.empty()) return;
     const auto st=status();
     const double sampleRate=st.sampleRate ? st.sampleRate : 48000.0;
+    if (m_visualizerVisible)
+        emit outputSamplesReady(m_post, sampleRate);
     if(sampleRate!=m_analyzerSampleRate) {
         m_analyzer.start(sampleRate,1);
         m_analyzerSampleRate=sampleRate;
     }
     m_analyzer.pushPre(m_pre.data(),int(m_pre.size()),1);
     m_analyzer.pushPost(m_post.data(),int(m_post.size()),1);
-    m_analyzer.processPending();
+    m_analyzer.processPending(m_visualizerVisible);
 }
 Transport *createTransport(QObject *parent) { return new ApoTransport(parent); }
 } // namespace editor

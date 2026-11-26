@@ -1,4 +1,5 @@
 #include "ProcessorChain.h"
+#include "shared/TeeDspParams.h"
 
 #include <cmath>
 
@@ -19,7 +20,7 @@ void ProcessorChain::prepare(double sampleRate, std::size_t channels)
     // voice calls) before EQ/dynamics see it, so it reacts a bit more
     // readily than the output stage — still gated/deadbanded/glide-eased
     // (see Leveler::configure defaults), just not as glacially gentle.
-    m_leveler.configure(-18.0f, 18.0f, 9.0f);
+    m_leveler.configure(-18.0f, teedsp::kInputLevelerMaxRangeDb, 9.0f);
     m_leveler.prepare(sampleRate, channels);
     m_spectralLeveler.prepare(sampleRate, channels);
     // Output stage rides toward -12 LUFS with a symmetric ±12 dB window.
@@ -29,7 +30,7 @@ void ProcessorChain::prepare(double sampleRate, std::size_t channels)
     // its ballistics are slower and its deadband wider than the input
     // stage's — it should be the last thing the listener can ever perceive
     // moving.
-    m_outputLeveler.configure(-12.0f, 12.0f, 12.0f,
+    m_outputLeveler.configure(-12.0f, teedsp::kOutputLevelerMaxRangeDb, teedsp::kOutputLevelerMaxRangeDb,
                                /*longTermTauSec=*/20.0f, /*relativeGateLu=*/10.0f,
                                /*deadbandLu=*/2.5f,
                                /*glideDownTauSec=*/1.2f, /*glideUpTauSec=*/3.0f);

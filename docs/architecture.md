@@ -42,7 +42,9 @@ rider's measurement history and relative-gate estimate, holds its current gain
 through silence and a 1.5-second audio acquisition window, then uses its normal
 smooth glide to the fresh level. The spectral leveler and saved parameters are
 unaffected. Windows uses per-stage generation counters in shared-memory version
-11, so the editor and APO must be rebuilt together. Cached calibration records
+12, so the editor and APO must be rebuilt together. The input and output Range
+knobs independently cap automatic correction in dB. Older saved settings keep
+the original input limits (+18/−9 dB) and output limits (±12 dB). Cached calibration records
 which commands it has consumed, so a click during a stream gap survives into
 the next stream. Calibration also preserves held gain during acquisition. CM3588 accepts
 `POST /api/leveler/relearn` with `{"stage":"input"}` or `{"stage":"output"}`

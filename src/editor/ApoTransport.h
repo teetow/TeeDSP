@@ -18,8 +18,13 @@ public:
     Meters meters() const override;
     void setEditorVisible(bool visible) override;
     void setSpectrumVisible(bool visible) override;
+    void setVisualizerVisible(bool visible);
     host::ApoSharedClient::ApoStatus status() const;
+signals:
+    void outputSamplesReady(const std::vector<float> &samples, double sampleRate);
+    void outputSpectrumReady(const QVector<float> &magnitudes, double sampleRate, int fftSize);
 private:
+    void updateSpectrumTimer();
     void tick();
     void spectrumTick();
     void writeParamsFile(const dsp::ChainParams &params) const;
@@ -30,5 +35,6 @@ private:
     std::vector<float> m_pre, m_post;
     double m_analyzerSampleRate = 0;
     bool m_started=false, m_dirty=true, m_visible=false, m_showSpectrum=false;
+    bool m_visualizerVisible = false;
 };
 } // namespace editor

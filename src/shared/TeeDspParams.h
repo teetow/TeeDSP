@@ -34,6 +34,8 @@ enum BandField : uint32_t {
 };
 
 inline constexpr int kBandCount = 5;
+inline constexpr float kInputLevelerMaxRangeDb = 18.0f;
+inline constexpr float kOutputLevelerMaxRangeDb = 12.0f;
 
 // Global / non-band parameter IDs. Band params live at >= 100.
 enum ParamId : uint32_t {
@@ -60,8 +62,10 @@ enum ParamId : uint32_t {
     // after the legacy band descriptors so older raw plugin-state blobs retain
     // their original value ordering.
     PID_SpectralLevelerEnabled,
+    PID_InputLevelerRange,
+    PID_OutputLevelerRange,
 
-    PID_GlobalCount,    // = 19; not a real param
+    PID_GlobalCount,
 };
 
 // Band params are encoded as a stable offset block. Band b, field f maps to
@@ -83,7 +87,7 @@ inline constexpr BandField fieldOf(uint32_t id)
 }
 
 inline constexpr int kLegacyGlobalParamCount = PID_SpectralLevelerEnabled; // 18
-inline constexpr int kParamCount = PID_GlobalCount + kBandCount * BF_Count; // 19 + 50 = 69
+inline constexpr int kParamCount = PID_GlobalCount + kBandCount * BF_Count;
 
 // ---- Descriptor table -----------------------------------------------------
 // Ordered by CLAP param index (0..kParamCount-1). `id` is the stable ParamId;
@@ -139,6 +143,8 @@ inline constexpr ParamDescriptor kParams[] = {
     TEEDSP_BAND(5, kBandParamBase + 4 * BF_Count, 2.0, 10000.0),  // high shelf
 
     { PID_SpectralLevelerEnabled, "Spectral Leveler", "Enabled", 0.0, 1.0, 0.0, true },
+    { PID_InputLevelerRange, "Leveler", "Input Range (dB)", 0.0, kInputLevelerMaxRangeDb, kInputLevelerMaxRangeDb, false },
+    { PID_OutputLevelerRange, "Leveler", "Output Range (dB)", 0.0, kOutputLevelerMaxRangeDb, kOutputLevelerMaxRangeDb, false },
 };
 
 #undef TEEDSP_BAND

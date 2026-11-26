@@ -1,4 +1,5 @@
 #include "dsp/Leveler.h"
+#include "dsp/ChainParamsApply.h"
 #include "dsp/ProcessorChain.h"
 #include "dsp/SpectralLeveler.h"
 
@@ -88,6 +89,39 @@ bool expect(const char *name, bool condition, float value)
 int main()
 {
     bool ok = true;
+
+    {
+        dsp::ProcessorChain chain;
+        chain.prepare(kSampleRate, kChannels);
+        dsp::ChainParams params;
+        params.levelerEnabled = params.outputLevelerEnabled = true;
+        dsp::applyChainParams(chain, params);
+        chain.leveler().restoreCalibration({-36.0f, 16.0f, 1u});
+        chain.outputLeveler().restoreCalibration({-2.0f, -10.0f, 1u});
+
+        params.inputLevelerRangeDb = 3.0f;
+        params.outputLevelerRangeDb = 2.0f;
+        dsp::applyChainParams(chain, params);
+        pushSilence(chain.leveler(), 0.06f);
+        pushSilence(chain.outputLeveler(), 0.06f);
+        ok &= expect("input range limits a previously learned boost",
+                     chain.leveler().currentGainDb() == 3.0f, chain.leveler().currentGainDb());
+        ok &= expect("output range independently limits a previously learned cut",
+                     chain.outputLeveler().currentGainDb() == -2.0f, chain.outputLeveler().currentGainDb());
+        double phase = 0;
+        const float boost = pushTone(chain.leveler(), 0.01f, 4.0f, phase);
+        const float cut = pushTone(chain.outputLeveler(), 0.9f, 4.0f, phase);
+        ok &= expect("active riders stay inside their selected ranges",
+                     boost > 2.9f && boost <= 3.0f && cut <= -1.9f && cut >= -2.0f, cut);
+        params.inputLevelerRangeDb = 0.0f;
+        dsp::applyChainParams(chain, params);
+        const float neutral = pushTone(chain.leveler(), 0.01f, 0.1f, phase);
+        ok &= expect("zero range gives unity gain", neutral == 0.0f, neutral);
+        params.inputLevelerRangeDb = 8.0f;
+        dsp::applyChainParams(chain, params);
+        const float widened = pushTone(chain.leveler(), 0.01f, 3.0f, phase);
+        ok &= expect("widening restores correction without relearning", widened > 4 && widened <= 8, widened);
+    }
 
     // A quiet source used to remain at exactly 0 dB forever because its first
     // loudness window was below the relative gate seeded from the target.

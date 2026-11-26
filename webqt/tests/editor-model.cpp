@@ -11,6 +11,8 @@ public:
         active = true;
         auto saved = dsp::ChainParams{};
         saved.inputTrimDb = -3.f;
+        saved.inputLevelerRangeDb = 3.f;
+        saved.outputLevelerRangeDb = 2.f;
         saved.eqBands[0].gainDb = 4.f;
         emit parametersReceived(saved);
     }
@@ -41,6 +43,7 @@ int main(int argc, char **argv) {
     assert(!transport->ready());
     model.start();
     assert(model.inputTrimDb() == -3.f);
+    assert(model.inputLevelerRangeDb() == 3.f && model.outputLevelerRangeDb() == 2.f);
     assert(model.eqBandView(0).gainDb == 4.f);
     model.flush();
     assert(transport->writes == 0); // Loading must never overwrite saved state.
@@ -49,9 +52,11 @@ int main(int argc, char **argv) {
     transport->setSpectrumVisible(true);
     assert(transport->editorVisible && transport->spectrumVisible);
     model.setEqBandGainDb(0, 7.f);
+    model.setOutputLevelerRangeDb(0.f);
     model.flush();
     assert(transport->writes == 1);
     assert(transport->last.inputTrimDb == -3.f);
+    assert(transport->last.inputLevelerRangeDb == 3.f && transport->last.outputLevelerRangeDb == 0.f);
     assert(transport->last.eqBands[0].gainDb == 7.f);
 
     model.relearnLeveler(false);

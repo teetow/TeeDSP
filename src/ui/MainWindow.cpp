@@ -106,6 +106,18 @@ ui::Knob *makeKnob(const QString &label,
     return k;
 }
 
+ui::Knob *addLevelerRange(QVBoxLayout *column, ui::Knob *trim, double maxDb, const QString &tooltip)
+{
+    auto *range = makeKnob(QStringLiteral("Range"), 0.0, maxDb, maxDb, 1, QStringLiteral("dB"));
+    range->setToolTip(tooltip);
+    auto *row = new QHBoxLayout();
+    row->setSpacing(UiMetrics::kCompactSpacing);
+    row->addWidget(trim);
+    row->addWidget(range);
+    column->addLayout(row);
+    return range;
+}
+
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
@@ -545,7 +557,8 @@ QWidget *MainWindow::buildInputPane()
     m_inputTrim = makeKnob(QStringLiteral("In Trim"), -18.0, 18.0, 0.0, 1, QStringLiteral("dB"));
     m_inputTrim->setPolarity(ui::Knob::Polarity::Bipolar);
     m_inputTrim->setBipolarOrigin(0.0);
-    col->addWidget(m_inputTrim, 0, Qt::AlignHCenter);
+    m_inputLevelerRange = addLevelerRange(col, m_inputTrim, teedsp::kInputLevelerMaxRangeDb,
+        QStringLiteral("Maximum input Auto boost or cut. Input cuts are capped at 9 dB."));
 
     m_levelerEnabled = new QCheckBox(QStringLiteral("Auto"));
     m_levelerEnabled->setToolTip(
@@ -645,7 +658,8 @@ QWidget *MainWindow::buildOutputPane()
     m_outputTrim = makeKnob(QStringLiteral("Out Trim"), -18.0, 18.0, 0.0, 1, QStringLiteral("dB"));
     m_outputTrim->setPolarity(ui::Knob::Polarity::Bipolar);
     m_outputTrim->setBipolarOrigin(0.0);
-    col->addWidget(m_outputTrim, 0, Qt::AlignHCenter);
+    m_outputLevelerRange = addLevelerRange(col, m_outputTrim, teedsp::kOutputLevelerMaxRangeDb,
+        QStringLiteral("Maximum output Auto boost or cut."));
 
     m_outputLevelerEnabled = new QCheckBox(QStringLiteral("Auto"));
     m_outputLevelerEnabled->setToolTip(
@@ -686,6 +700,12 @@ void MainWindow::connectSignals()
     });
     connect(m_levelerEnabled, &QCheckBox::toggled, this, [this](bool c) {
         if (!m_syncingUi) m_dspController->setLevelerEnabled(c);
+    });
+    connect(m_inputLevelerRange, &ui::Knob::valueChanged, this, [this](double db) {
+        if (!m_syncingUi) m_dspController->setInputLevelerRangeDb(static_cast<float>(db));
+    });
+    connect(m_outputLevelerRange, &ui::Knob::valueChanged, this, [this](double db) {
+        if (!m_syncingUi) m_dspController->setOutputLevelerRangeDb(static_cast<float>(db));
     });
     connect(m_inputRelearn, &QPushButton::clicked, this, [this] {
         m_dspController->relearnLeveler(false);
@@ -1003,6 +1023,8 @@ void MainWindow::pullStateFromController()
     m_outputTrim->setValue(m_dspController->outputTrimDb());
     m_stereoWidth->setValue(m_dspController->stereoWidth() * 100.0f);
     m_levelerEnabled->setChecked(m_dspController->levelerEnabled());
+    m_inputLevelerRange->setValue(m_dspController->inputLevelerRangeDb());
+    m_outputLevelerRange->setValue(m_dspController->outputLevelerRangeDb());
     m_inputRelearn->setEnabled(m_dspController->levelerEnabled() && !m_dspController->bypass());
     m_outputRelearn->setEnabled(m_dspController->outputLevelerEnabled() && !m_dspController->bypass());
     if (m_spectralLevelerEnabled)

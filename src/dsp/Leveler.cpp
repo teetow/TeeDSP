@@ -25,6 +25,11 @@ inline float clampf(float x, float lo, float hi)
 }
 } // namespace
 
+void Leveler::setRangeDb(float db) noexcept
+{
+    if (std::isfinite(db)) m_rangeDb.store(std::max(0.0f, db), std::memory_order_relaxed);
+}
+
 void Leveler::configure(float targetLufs, float maxBoostDb, float maxCutDb,
                          float longTermTauSec, float relativeGateLu, float deadbandLu,
                          float glideDownTauSec, float glideUpTauSec)
@@ -148,7 +153,9 @@ bool Leveler::restoreCalibration(const LoudnessLevelerCalibration &state) noexce
         return false;
 
     m_longTermLufs = clampf(state.longTermLufs, -120.0f, 24.0f);
-    m_smoothedGainDb = clampf(state.smoothedGainDb, -m_maxCutDb, m_maxBoostDb);
+    const float range = m_rangeDb.load(std::memory_order_relaxed);
+    m_smoothedGainDb = clampf(state.smoothedGainDb, -std::min(range, m_maxCutDb),
+                              std::min(range, m_maxBoostDb));
     m_hasLoudnessEstimate = state.valid == 1u;
     m_currentGainDb.store(m_smoothedGainDb * m_enableMix,
                           std::memory_order_relaxed);
@@ -170,6 +177,11 @@ void Leveler::process(float *interleaved, std::size_t frameCount)
     const float silenceLin    = linFromDb(kSilenceDbfs);
     const int   warmupSamples = m_windowSamples / 2;
     const float enableTarget  = m_bypass ? 0.0f : 1.0f;
+    const float range = m_rangeDb.load(std::memory_order_relaxed);
+    const float minGain = -std::min(range, m_maxCutDb);
+    const float maxGain = std::min(range, m_maxBoostDb);
+    const float rangeStep = std::max(m_maxCutDb, m_maxBoostDb)
+                          / static_cast<float>(m_sampleRate * kEnableMixMs / 1000.0);
 
     // Some clients (including browsers) keep the render stream alive and send
     // ordinary BUFFER_VALID blocks filled with zeroes while paused. Gate the
@@ -248,7 +260,7 @@ void Leveler::process(float *interleaved, std::size_t frameCount)
                 else if (err < -m_deadbandLu) err += m_deadbandLu;
                 else err = 0.0f;
 
-                const float desiredGainDb = clampf(err, -m_maxCutDb, m_maxBoostDb);
+                const float desiredGainDb = clampf(err, minGain, maxGain);
 
                 // Error-proportional glide: ease the applied gain toward the
                 // target with a fixed time constant instead of a fixed dB/sec
@@ -268,6 +280,13 @@ void Leveler::process(float *interleaved, std::size_t frameCount)
         }
         // While silent or warming, freeze the learned window, long-term
         // estimate, and m_smoothedGainDb (no calibration update).
+
+        // Bring an existing correction inside a newly narrowed range without
+        // a gain step, including while the detector is holding through silence.
+        if (m_smoothedGainDb > maxGain)
+            m_smoothedGainDb = std::max(maxGain, m_smoothedGainDb - rangeStep);
+        else if (m_smoothedGainDb < minGain)
+            m_smoothedGainDb = std::min(minGain, m_smoothedGainDb + rangeStep);
 
         // Crossfade between unity and the rider's tracked gain. Short tau
         // (~40 ms) is fast enough to feel responsive on toggle, slow enough
