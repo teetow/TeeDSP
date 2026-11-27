@@ -64,6 +64,8 @@ void MainWindow::platformSetup() {
 }
 void MainWindow::initializePlatform() {refreshDevices();restoreSelectedDevices();}
 void MainWindow::connectPlatformSignals() {
+    connect(&m_statusTimer, &QTimer::timeout,
+            &m_platform->visualizer, &ui::VisualizerWindow::keepAboveTaskbar);
     connect(m_captureDevice, qOverload<int>(&QComboBox::currentIndexChanged),
             this, [this](int){
         if (m_syncingUi) return;

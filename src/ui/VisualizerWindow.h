@@ -17,6 +17,7 @@ class VisualizerWindow : public QWidget
 public:
     VisualizerWindow();
     void addToMenu(QMenu *menu);
+    void keepAboveTaskbar();
     void appendSamples(const std::vector<float> &samples, double sampleRate);
     void appendSpectrum(const QVector<float> &magnitudes, double sampleRate, int fftSize);
 

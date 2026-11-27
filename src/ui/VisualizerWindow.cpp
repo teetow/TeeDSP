@@ -10,6 +10,7 @@
 #include <QPainter>
 #include <QScreen>
 #include <QSettings>
+#include <qt_windows.h>
 
 #include <algorithm>
 #include <array>
@@ -28,6 +29,32 @@ constexpr auto kInteractive = "visualizer/interactive";
 constexpr auto kWindowMs = "visualizer/windowMs";
 constexpr auto kAutoTrigger = "visualizer/autoTrigger";
 constexpr auto kGeometry = "visualizer/geometry";
+constexpr auto kPosition = "visualizer/position";
+
+struct TaskbarOverlap {
+    HWND overlay;
+    RECT bounds;
+    HWND taskbar = nullptr;
+};
+
+BOOL CALLBACK findCoveringTaskbar(HWND window, LPARAM param)
+{
+    auto &overlap = *reinterpret_cast<TaskbarOverlap *>(param);
+    // EnumWindows visits the frontmost windows first.
+    if (window == overlap.overlay) return FALSE;
+    if (!IsWindowVisible(window)) return TRUE;
+
+    wchar_t name[64];
+    if (!GetClassNameW(window, name, 64) ||
+        (wcscmp(name, L"Shell_TrayWnd") && wcscmp(name, L"Shell_SecondaryTrayWnd")))
+        return TRUE;
+
+    RECT bounds, intersection;
+    if (!GetWindowRect(window, &bounds) || !IntersectRect(&intersection, &bounds, &overlap.bounds))
+        return TRUE;
+    overlap.taskbar = window;
+    return FALSE;
+}
 
 // Use the brightest channel as pixel coverage. This retains the palette over
 // black and lets the desktop show through the dimmest parts of the spectrum.
@@ -94,9 +121,16 @@ VisualizerWindow::VisualizerWindow()
     setAttribute(Qt::WA_QuitOnClose, false);
     setMinimumSize(80, 32);
     resize(kHistoryColumns, 112);
-    if (!restoreGeometry(QSettings().value(kGeometry).toByteArray())) {
+    QSettings settings;
+    if (!restoreGeometry(settings.value(kGeometry).toByteArray())) {
         const QRect area = screen()->availableGeometry();
         move(area.right() - width() - 15, area.bottom() - height() - 15);
+    } else if (settings.contains(kPosition)) {
+        // Qt fits restored windows into the work area, including overlays
+        // deliberately dropped on a taskbar. Keep that placement if it still fits.
+        const QRect placed(settings.value(kPosition).toPoint(), size());
+        if (screen()->geometry().contains(placed) && !screen()->availableGeometry().contains(placed))
+            move(placed.topLeft());
     }
     m_refresh.setTimerType(Qt::PreciseTimer);
     m_refresh.setInterval(1000 / kColumnsPerSecond);
@@ -161,6 +195,22 @@ void VisualizerWindow::addToMenu(QMenu *menu)
         update();
     });
     m_enabledAction->setChecked(settings.value(kEnabled, false).toBool());
+}
+
+void VisualizerWindow::keepAboveTaskbar()
+{
+    if (!isVisible()) return;
+
+    TaskbarOverlap overlap{reinterpret_cast<HWND>(winId()), {}};
+    if (!GetWindowRect(overlap.overlay, &overlap.bounds)) return;
+    EnumWindows(findCoveringTaskbar, reinterpret_cast<LPARAM>(&overlap));
+    if (!overlap.taskbar) return;
+
+    // Explorer can raise its own topmost taskbar. Insert just above it so
+    // popups already in front of the taskbar keep their place.
+    const HWND above = GetWindow(overlap.taskbar, GW_HWNDPREV);
+    SetWindowPos(overlap.overlay, above ? above : HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 }
 
 void VisualizerWindow::setInteractive(bool enabled)
@@ -361,7 +411,9 @@ void VisualizerWindow::mouseReleaseEvent(QMouseEvent *event)
     if (event->button() != Qt::LeftButton || !m_dragging) return;
     m_dragging = false;
     setCursor(hoverCursor(resizeEdges(event->position().toPoint(), size())));
-    QSettings().setValue(kGeometry, saveGeometry());
+    QSettings settings;
+    settings.setValue(kGeometry, saveGeometry());
+    settings.setValue(kPosition, pos());
 }
 
 } // namespace ui
